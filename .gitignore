@@ -3,6 +3,5 @@ build/
 dist/
 *.egg-info/
 .coverage
-_version.py
 activity.log
 stationd.ini
