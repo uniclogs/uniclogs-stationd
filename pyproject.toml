@@ -1,12 +1,12 @@
 [build-system]
-requires = ["setuptools", "setuptools-scm"]
+requires = ["setuptools>=84", "setuptools-scm>=10.3.4"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "uniclogs-stationd"
 description = "A power management Daemon for UniClOGS."
 requires-python = ">=3.11"
-license = {text = "GPL-3.0"}
+license = "GPL-3.0-or-later"
 readme = "README.md"
 authors = [
     { name = "Steven Borrego" },
@@ -14,17 +14,19 @@ authors = [
 ]
 dynamic = ["version"]
 dependencies = [
-    "gpiod>=2.3.0"
+    "gpiod>=2.6.0"
 ]
 
 [dependency-groups]
 dev = [
-    "sphinx",
-    "mypy>=1.17.0",
-    "pytest>=9.0.0",
-    "pytest-cov>=7.0.0",
-    "ruff>=0.12.5",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
 ]
+
+[project.scripts]
+stationd = "stationd.stationd:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -54,6 +56,9 @@ line-length = 100
 [tool.ruff.format]
 quote-style = "preserve"
 
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
 [tool.ruff.lint]
 select = ["ALL"]
 ignore = [
@@ -66,10 +71,6 @@ ignore = [
     "D102",    # undocumented-public-method
     # might leave off always. Does the user need to know __str__ makes a str?
     "D105",    # undocumented-magic-method
-    # D203, and D213 conflict with D211 and D212, prefer the latter which
-    # follow PEP257
-    "D203",    # one-blank-line-before-class
-    "D213",    # multi-line-summary-second-line
     # Allow FIXMEs etc, but don't be too rigid about formatting. Consider not
     # ignoring FIX here so local runs point them out but ignoring them in CI
     # runs so they don't block commits.
@@ -80,13 +81,13 @@ ignore = [
     "TD004",    # missing-todo-colon
     "EM101",    # raw-string-in-exception
     "EM102",    # f-string-in-exception
-    "D413",     # blank-line-after-last-section
     # This might be good to turn on later, right now I'm on the fence about it
     "TRY003",   # raise-vanilla-args
     # Another one that might be good later but for now is too argessive. Many of
     # the numbers it flags are obvious from context.
     "PLR2004",  # magic value used in comparison
     "PLR0911",  # too many return statements
+    "CPY001",   # Missing copyright notice - Covered by LICENSE and pyproject.toml
 ]
 
 [tool.ruff.lint.per-file-ignores]

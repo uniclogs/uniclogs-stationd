@@ -2,5 +2,4 @@
 
 from . import stationd
 
-if __name__ == '__main__':
-    stationd.main()
+stationd.main()

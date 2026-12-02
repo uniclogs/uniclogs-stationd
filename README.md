@@ -6,22 +6,6 @@ A power management Daemon for Uniclogs. Accepts network commands via UDP.
 
 ### For Development (Container)
 
-These instructions assume you have Podman installed and configured.
-
-1.  Build and run the container:
-
-    ```sh
-    podman compose up -d
-    ```
-
-2.  Drop into the container:
-
-    ```sh
-    podman compose exec stationd bash
-    ```
-
-3.  Install dependencies (inside the container):
-
     ```sh
     pip install -e . --group dev
     ```
@@ -31,7 +15,7 @@ These instructions assume you have Podman installed and configured.
 1.  Install Python dependencies:
 
     ```sh
-    pip install -e .
+    pip install stationd
     ```
 
 2.  Modify the stationd.ini file at the root of the project to suite your needs.
@@ -39,7 +23,7 @@ These instructions assume you have Podman installed and configured.
 3.  Run the daemon:
 
     ```sh
-    python -m stationd
+    stationd
     ```
 
 ## Usage
