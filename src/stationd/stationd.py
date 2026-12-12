@@ -8,9 +8,9 @@ and other hardware components.
 import argparse
 import configparser
 import logging
-import socket
-import threading
 from pathlib import Path
+from socket import AF_INET, SOCK_DGRAM, socket
+from threading import Lock, Thread
 
 import gpiod
 
@@ -54,8 +54,7 @@ def main() -> None:
     print('Station Daemon Power Management')  # noqa: T201
     print('===============================')  # noqa: T201
 
-    sd = StationD()
-    sd.command_listener()
+    StationD().command_listener()
 
 
 class MaxPTTError(Exception):
@@ -78,7 +77,7 @@ class ActivePTT:
     def __init__(self) -> None:
         """Create a PTT counter initialized to 0."""
         self.count = 0
-        self._lock = threading.Lock()
+        self._lock = Lock()
 
     def inc(self) -> None:
         with self._lock:
@@ -128,10 +127,6 @@ class StationD:
         Sets up UDP socket, hardware device instances, shared state, and
         logging.
         """
-        # UDP Socket
-        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.sock.bind((config['NETWORK']['udp_ip'], int(config['NETWORK']['udp_port'])))
-        self.socket_lock = threading.Lock()
         # Shared ptt count
         self.active_ptt = ActivePTT()
         # Amplifiers
@@ -155,16 +150,11 @@ class StationD:
             level=logging.DEBUG,
         )
 
-    def shutdown_server(self) -> None:
-        """Shut down the station daemon server."""
-        logger.info('Closing connection...')
-        self.sock.close()
-
     def command_handler(
-        self, command: list[str], sock: socket.socket, client_address: tuple[str, int]
+        self, command: list[str], lock: Lock, sock: socket, client_address: tuple[str, int]
     ) -> None:
         """Handle incoming commands and route them to appropriate devices."""
-        with self.socket_lock:
+        with lock:
             try:
                 device = command[0].replace('-', '_')
 
@@ -199,20 +189,20 @@ class StationD:
 
     def command_listener(self) -> None:
         """Listen for incoming UDP commands and spawn handler threads."""
-        try:
+        with socket(AF_INET, SOCK_DGRAM) as sock:
+            sock.bind((config['NETWORK']['udp_ip'], int(config['NETWORK']['udp_port'])))
+            lock = Lock()
             while True:
                 try:
-                    data, client_address = self.sock.recvfrom(1024)
+                    data, client_address = sock.recvfrom(1024)
                     command_data = data.decode().strip('\n').strip('\r').split()
-                    c_thread = threading.Thread(
-                        target=self.command_handler, args=(command_data, self.sock, client_address)
-                    )
-                    c_thread.daemon = True
-                    c_thread.start()
+                    Thread(
+                        target=self.command_handler,
+                        args=(command_data, lock, sock, client_address),
+                        daemon=True,
+                    ).start()
                 except OSError:
                     logger.exception('Socket error: %s')
-        except KeyboardInterrupt:
-            self.shutdown_server()
 
 
 # Globals ----------------------------------------------------------------------
