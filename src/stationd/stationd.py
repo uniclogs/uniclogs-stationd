@@ -39,6 +39,14 @@ def load_config(path: Path = DEFAULT_CONFIG_PATH) -> Path:
 
 def main() -> None:
     """Parse CLI args, load config, and start the daemon."""
+    logging.basicConfig(
+        filename='activity.log',
+        format='%(asctime)s\t%(message)s',
+        datefmt='%Y-%m-%d %H:%M:%S',
+        encoding='utf-8',
+        level=logging.DEBUG,
+    )
+
     parser = argparse.ArgumentParser(description='Station daemon controller.')
     parser.add_argument(
         '--config',
@@ -141,14 +149,6 @@ class StationD:
         self.sdr_b200 = acc.Accessory("SDR-B200")
         # Temperature sensor
         self.pi_cpu = TEMP_PATH
-        # Logger
-        logging.basicConfig(
-            filename='activity.log',
-            format='%(asctime)s\t%(message)s',
-            datefmt='%Y-%m-%d %H:%M:%S',
-            encoding='utf-8',
-            level=logging.DEBUG,
-        )
 
     def command_handler(
         self, command: list[str], lock: Lock, sock: socket, client_address: tuple[str, int]
