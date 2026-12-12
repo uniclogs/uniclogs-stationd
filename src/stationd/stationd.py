@@ -185,8 +185,6 @@ class StationD:
                     message = 'FAIL: Invalid Command\n'
             except PTTConflictError:
                 message = f'FAIL: {" ".join(command)} PTT Conflict\n'
-            except amp.PTTCooldownError as e:
-                message = f'WARNING: Please wait {e.seconds} seconds and try again\n'
             except amp.MollyGuardError as e:
                 message = f'Re-enter the command within the next {e.seconds} seconds to proceed\n'
             except MaxPTTError:

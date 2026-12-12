@@ -12,7 +12,6 @@ import gpiod
 from . import stationd as sd
 
 MOLLY_TIME = 20  # In seconds
-PTT_COOLDOWN = 120  # In seconds
 SLEEP_TIMER = 0.1
 
 # Polarization directions
@@ -29,18 +28,6 @@ class MollyGuardError(Exception):
 
     def __init__(self, seconds: float) -> None:
         """Initialize Molly Guard exception."""
-        self.seconds = seconds
-
-
-class PTTCooldownError(Exception):
-    """Exception raised when PTT cooldown period is not satisfied.
-
-    Enforces mandatory waiting period between PTT operations for hardware
-    protection.
-    """
-
-    def __init__(self, seconds: float) -> None:
-        """Initialize Push-to-Talk Cooldown exception."""
         self.seconds = seconds
 
 
@@ -66,7 +53,6 @@ class TxAmplifier:
         self.pa_power.value = gpiod.line.Value.INACTIVE
 
         self.molly_guard_time = time.time() - MOLLY_TIME
-        self.ptt_off_time = time.time() - PTT_COOLDOWN
 
     def device_status(self, command: list[str]) -> str:
         rf_ptt_state = 'ON' if self.rf_ptt.value == gpiod.line.Value.ACTIVE else 'OFF'
@@ -107,8 +93,6 @@ class TxAmplifier:
 
         self.rf_ptt.value = gpiod.line.Value.INACTIVE
 
-        #  set time ptt turned off
-        self.ptt_off_time = time.time()
         self.active_ptt.dec()
 
     def pa_power_on(self) -> None:
@@ -123,10 +107,6 @@ class TxAmplifier:
             raise sd.NoChangeError
         if self.rf_ptt.value == gpiod.line.Value.ACTIVE:
             raise sd.PTTConflictError
-        #  Check PTT off for at least 2 minutes
-        diff_sec = time.time() - self.ptt_off_time
-        if diff_sec <= PTT_COOLDOWN:
-            raise PTTCooldownError(round(PTT_COOLDOWN - diff_sec))
 
         self.pa_power.value = gpiod.line.Value.INACTIVE
 
