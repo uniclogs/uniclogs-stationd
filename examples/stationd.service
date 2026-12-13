@@ -1,0 +1,12 @@
+[Unit]
+Description=Station Control Daemon
+
+[Service]
+Restart=always
+User=uniclogs
+Group=uniclogs
+WorkingDirectory=/home/uniclogs/uniclogs-stationd/
+ExecStart=/home/uniclogs/.local/bin/stationd --config examples/ebv1.toml
+
+[Install]
+WantedBy=default.target
