@@ -6,8 +6,8 @@ and other hardware components.
 """
 
 import argparse
-import configparser
 import logging
+import tomllib
 from pathlib import Path
 from socket import AF_INET, SOCK_DGRAM, socket
 from threading import Lock, Thread
@@ -16,25 +16,10 @@ import gpiod
 
 from . import accessory as acc
 from . import amplifier as amp
+from .util import Config, GPIOModel
 
 # Module logger
 logger = logging.getLogger(__name__)
-
-# UniClOGS UPB sensor
-TEMP_PATH = Path('/sys/bus/i2c/drivers/adt7410/1-004a/hwmon/hwmon2/temp1_input')
-
-# Config File
-DEFAULT_CONFIG_PATH = Path('./stationd.ini')
-config = configparser.ConfigParser()
-
-
-def load_config(path: Path = DEFAULT_CONFIG_PATH) -> Path:
-    """Load configuration from provided path."""
-    if not path.exists():
-        raise FileNotFoundError(f'Config file not found: {path}')
-
-    config.read(path)
-    return path
 
 
 def main() -> None:
@@ -50,19 +35,19 @@ def main() -> None:
     parser = argparse.ArgumentParser(description='Station daemon controller.')
     parser.add_argument(
         '--config',
-        default=DEFAULT_CONFIG_PATH,
+        default="stationd.toml",
         type=Path,
-        help='Path to stationd.ini',
+        help='Path to stationd.toml',
     )
     args = parser.parse_args()
-
-    load_config(args.config)
 
     print('===============================')  # noqa: T201
     print('Station Daemon Power Management')  # noqa: T201
     print('===============================')  # noqa: T201
 
-    StationD().command_listener()
+    with args.config.open("rb") as f:
+        config = Config.model_validate(tomllib.load(f))
+    StationD(config).command_listener((config.addr, config.port))
 
 
 class MaxPTTError(Exception):
@@ -105,12 +90,12 @@ class LineOut:
     the gpiod functionality to provide easy setting and getting of GPIO line values.
     """
 
-    def __init__(self, chip: str, offset: int) -> None:
+    def __init__(self, config: GPIOModel) -> None:
         """Initialize a GPIO output line."""
         self._line = gpiod.request_lines(
-            chip,
+            f"/dev/gpiochip{config.chip}",
             consumer="stationd",
-            config={offset: gpiod.LineSettings(direction=gpiod.line.Direction.OUTPUT)},
+            config={config.line: gpiod.LineSettings(direction=gpiod.line.Direction.OUTPUT)},
         )
 
     @property
@@ -122,6 +107,11 @@ class LineOut:
         self._line.set_value(self._line.offsets[0], value)
 
 
+def norm(name: str) -> str:
+    """Normalize a device name or command."""
+    return name.lower().replace('-', '_')
+
+
 class StationD:
     """The main station daemon server.
 
@@ -129,26 +119,19 @@ class StationD:
     processing for the uniclogs-stationd system.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, config: Config) -> None:
         """Initialize the station daemon.
 
-        Sets up UDP socket, hardware device instances, shared state, and
-        logging.
+        Sets hardware device instances.
         """
-        # Shared ptt count
-        self.active_ptt = ActivePTT()
-        # Amplifiers
-        self.vhf = amp.VHF(self.active_ptt)
-        self.uhf = amp.UHF(self.active_ptt)
-        self.l_band = amp.LBand(self.active_ptt)
-        # Accessories
-        self.vu_tx_relay = acc.VUTxRelay(self.active_ptt)
-        self.satnogs_host = acc.Accessory("SATNOGS-HOST")
-        self.radio_host = acc.Accessory("RADIO-HOST")
-        self.rotator = acc.Accessory("ROTATOR")
-        self.sdr_b200 = acc.Accessory("SDR-B200")
-        # Temperature sensor
-        self.pi_cpu = TEMP_PATH
+        ptt = ActivePTT()
+        self.devices: dict[str, acc.Accessory | amp.TxAmplifier] = {
+            **{norm(c.name): amp.RxTxAmplifier(c, ptt) for c in config.rxtx_amplifier},
+            **{norm(c.name): amp.TxAmplifier(c, ptt) for c in config.tx_amplifier},
+            **{norm(c.name): acc.Accessory(c) for c in config.accessory},
+            **{norm(c.name): acc.Relay(c, ptt) for c in config.guarded_relay},
+        }
+        self.pi_cpu = config.temp_sensor
 
     def command_handler(
         self, command: list[str], lock: Lock, sock: socket, client_address: tuple[str, int]
@@ -156,19 +139,8 @@ class StationD:
         """Handle incoming commands and route them to appropriate devices."""
         with lock:
             try:
-                device = command[0].replace('-', '_')
-
-                if device in [
-                    'vhf',
-                    'uhf',
-                    'l_band',
-                    'vu_tx_relay',
-                    'satnogs_host',
-                    'radio_host',
-                    'rotator',
-                    'sdr_b200',
-                ]:
-                    message = command_parser(getattr(self, device), command)
+                if device := self.devices.get(command[0]):
+                    message = command_parser(device, command)
                 elif len(command) == 1 and command[0] == 'gettemp':
                     message = read_temp(self.pi_cpu)
                 else:
@@ -187,15 +159,15 @@ class StationD:
             sock.sendto(message.encode('utf-8'), client_address)
             logger.debug('ADDRESS: %s, %s', client_address, message.strip().replace('\n', ', '))
 
-    def command_listener(self) -> None:
+    def command_listener(self, addr: tuple[str, int]) -> None:
         """Listen for incoming UDP commands and spawn handler threads."""
         with socket(AF_INET, SOCK_DGRAM) as sock:
-            sock.bind((config['NETWORK']['udp_ip'], int(config['NETWORK']['udp_port'])))
+            sock.bind(addr)
             lock = Lock()
             while True:
                 try:
                     data, client_address = sock.recvfrom(1024)
-                    command_data = data.decode().strip('\n').strip('\r').split()
+                    command_data = norm(data.decode().strip('\n').strip('\r')).split()
                     Thread(
                         target=self.command_handler,
                         args=(command_data, lock, sock, client_address),
@@ -215,7 +187,7 @@ def command_parser(device: 'acc.Accessory | amp.TxAmplifier', command: list[str]
         if command[2] == 'status':
             return device.component_status(command)
         # Component On/Off command
-        fxn_name = f'{command[1].replace("-", "_")}_{command[2]}'
+        fxn_name = f'{command[1]}_{command[2]}'
         try:
             fxn = getattr(device, fxn_name)
         except AttributeError as error:

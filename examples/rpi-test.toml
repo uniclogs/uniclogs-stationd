@@ -1,0 +1,45 @@
+# Config for a RPI hooked up to a breadboard with LEDs for local testing.
+addr = "127.0.0.1"
+port = 5005
+temp-sensor = "/sys/bus/i2c/drivers/adt7410/1-004a/hwmon/hwmon2/temp1_input"
+
+[[rxtx-amplifier]]
+name         = "VHF"
+pa-power     = {chip = 4, line =  3}
+rf-ptt       = {chip = 4, line = 16}
+tr-relay     = {chip = 4, line = 19}
+lna          = {chip = 4, line = 26}
+polarization = {chip = 4, line = 20}
+
+[[rxtx-amplifier]]
+name         = "UHF"
+pa-power     = {chip = 4, line =  9}
+rf-ptt       = {chip = 4, line = 11}
+tr-relay     = {chip = 4, line = 25}
+lna          = {chip = 4, line =  8}
+polarization = {chip = 4, line =  7}
+
+[[tx-amplifier]]
+name     = "L-BAND"
+pa-power = {chip = 4, line = 24}
+rf-ptt   = {chip = 4, line = 10}
+
+[[guarded-relay]]
+name  = "VU-TX-RELAY"
+power = {chip = 4, line = 17}
+
+[[accessory]]
+name  = "SATNOGS-HOST"
+power = {chip = 4, line = 18}
+
+[[accessory]]
+name  = "RADIO-HOST"
+power = {chip = 4, line = 27}
+
+[[accessory]]
+name  = "ROTATOR"
+power = {chip = 4, line = 22}
+
+[[accessory]]
+name  = "SDR-B200"
+power = {chip = 4, line = 23}
