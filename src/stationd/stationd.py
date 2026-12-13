@@ -8,6 +8,7 @@ and other hardware components.
 import argparse
 import logging
 import tomllib
+from importlib.metadata import version
 from pathlib import Path
 from socket import AF_INET, SOCK_DGRAM, socket
 from threading import Lock, Thread
@@ -34,11 +35,20 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(description='Station daemon controller.')
     parser.add_argument(
+        '-c',
         '--config',
         default="stationd.toml",
         type=Path,
+        metavar='FILE',
         help='Path to stationd.toml',
     )
+    parser.add_argument(
+        '-v',
+        '--version',
+        action='version',
+        version=version('uniclogs-stationd'),
+    )
+
     args = parser.parse_args()
 
     print('===============================')  # noqa: T201
