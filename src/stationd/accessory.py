@@ -23,7 +23,6 @@ class Accessory:
         Sets up the base attributes for an accessory.
         """
         self._power = sd.LineOut(config.power)
-        self._power.value = gpiod.line.Value.ACTIVE
 
     def device_status(self, command: list[str]) -> str:
         """Get the power status of an accessory device."""

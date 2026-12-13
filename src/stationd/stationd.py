@@ -95,7 +95,14 @@ class LineOut:
         self._line = gpiod.request_lines(
             f"/dev/gpiochip{config.chip}",
             consumer="stationd",
-            config={config.line: gpiod.LineSettings(direction=gpiod.line.Direction.OUTPUT)},
+            config={
+                config.line: gpiod.LineSettings(
+                    direction=gpiod.line.Direction.OUTPUT,
+                    output_value=gpiod.line.Value.ACTIVE
+                    if config.default == "on"
+                    else gpiod.line.Value.INACTIVE,
+                )
+            },
         )
 
     @property

@@ -5,6 +5,7 @@ Currently:
 """
 
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_snake
@@ -33,6 +34,7 @@ class GPIOModel(StationdModel):
 
     chip: int
     line: int
+    default: Literal['on', 'off'] = 'off'
 
 
 class DeviceModel(StationdModel):

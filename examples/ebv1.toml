@@ -37,15 +37,15 @@ power = {chip = 3, line = 5}
 
 [[accessory]]
 name  = "SATNOGS-HOST"
-power = {chip = 4, line = 0}
+power = {chip = 4, line = 0, default="on"}
 
 [[accessory]]
 name  = "RADIO-HOST"
-power = {chip = 4, line = 7}
+power = {chip = 4, line = 7, default="on"}
 
 [[accessory]]
 name  = "ROTATOR"
-power = {chip = 4, line = 5}
+power = {chip = 4, line = 5, default="on"}
 
 [[accessory]]
 name  = "SDR-B200"

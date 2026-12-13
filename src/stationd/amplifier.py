@@ -46,10 +46,7 @@ class TxAmplifier:
 
         # Set up GPIO pins from config
         self.rf_ptt = sd.LineOut(config.rf_ptt)
-        self.rf_ptt.value = gpiod.line.Value.INACTIVE
-
         self.pa_power = sd.LineOut(config.pa_power)
-        self.pa_power.value = gpiod.line.Value.INACTIVE
 
         self.molly_guard_time = time.time() - MOLLY_TIME
 
@@ -125,13 +122,8 @@ class RxTxAmplifier(TxAmplifier):
 
         # Set up additional GPIO pins from config
         self.tr_relay = sd.LineOut(config.tr_relay)
-        self.tr_relay.value = gpiod.line.Value.INACTIVE
-
         self.lna = sd.LineOut(config.lna)
-        self.lna.value = gpiod.line.Value.INACTIVE
-
         self.polarization = sd.LineOut(config.polarization)
-        self.polarization.value = RIGHT
 
     def device_status(self, command: list[str]) -> str:
         p_state = "LEFT" if self.polarization.value == LEFT else "RIGHT"
