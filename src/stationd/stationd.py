@@ -62,7 +62,7 @@ def main() -> None:
 
     with args.config.open("rb") as f:
         config = Config.model_validate(tomllib.load(f))
-    StationD(config).command_listener((config.addr, config.port))
+    StationD(config).command_listener((str(config.addr), config.port))
 
 
 def norm(name: str) -> str:

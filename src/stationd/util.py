@@ -4,12 +4,13 @@ Currently:
 - pydantic models for the config toml file.
 """
 
+from ipaddress import IPv4Address
 from pathlib import Path
 from threading import Lock
 from typing import Literal
 
 import gpiod
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, NonNegativeInt
 from pydantic.alias_generators import to_snake
 
 
@@ -34,8 +35,8 @@ class GPIOModel(StationdModel):
     Used to construct LineOut.
     """
 
-    chip: int
-    line: int
+    chip: NonNegativeInt
+    line: NonNegativeInt
     default: Literal['on', 'off'] = 'off'
 
 
@@ -83,8 +84,8 @@ class Config(StationdModel):
     That could probably be a device somehow but it's not modeled yet.
     """
 
-    addr: str
-    port: int
+    addr: IPv4Address
+    port: NonNegativeInt
     temp_sensor: Path
     rxtx_amplifier: list[RxTxAmplifierModel] = []
     tx_amplifier: list[TxAmplifierModel] = []
