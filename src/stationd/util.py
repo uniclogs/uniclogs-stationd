@@ -86,10 +86,10 @@ class Config(StationdModel):
     addr: str
     port: int
     temp_sensor: Path
-    rxtx_amplifier: list[RxTxAmplifierModel]
-    tx_amplifier: list[TxAmplifierModel]
-    accessory: list[AccessoryModel]
-    guarded_relay: list[AccessoryModel]
+    rxtx_amplifier: list[RxTxAmplifierModel] = []
+    tx_amplifier: list[TxAmplifierModel] = []
+    accessory: list[AccessoryModel] = []
+    guarded_relay: list[AccessoryModel] = []
 
 
 class MaxPTTError(Exception):

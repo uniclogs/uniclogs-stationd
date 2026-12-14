@@ -1,0 +1,4 @@
+# A config with no devices defined, mainly for testing.
+addr = "127.0.0.1"
+port = 5005
+temp-sensor = ""
