@@ -14,7 +14,8 @@ authors = [
 ]
 dynamic = ["version"]
 dependencies = [
-    "gpiod>=2.6.0"
+    "gpiod>=2.6.0",
+    "pydantic>=2.14.4",
 ]
 
 [dependency-groups]

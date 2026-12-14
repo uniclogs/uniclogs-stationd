@@ -1,0 +1,52 @@
+# Config for the current ebv1 uniclogs station on the EB roof.
+# On the station Pi:
+# - Bank A (ID 20) -> Chip 4
+# - Bank B (ID 21) -> Chip 3
+# - Bank C (ID 22) -> Chip 2
+# Check with ls -l /sys/bus/gpio/devices/
+# Cross reference with the canonical ebv1 station pinout document in the
+# uniclogs-hardware repo under configs/UPD_Board_Configuration_ebv1.pdf
+addr = "127.0.0.1"
+port = 5005
+temp-sensor = "/sys/bus/i2c/drivers/adt7410/1-004a/hwmon/hwmon2/temp1_input"
+
+[[rxtx-amplifier]]
+name         = "VHF"
+pa-power     = {chip = 4, line = 2}
+rf-ptt       = {chip = 3, line = 1}
+tr-relay     = {chip = 3, line = 6}
+lna          = {chip = 2, line = 4}
+polarization = {chip = 2, line = 5}
+
+[[rxtx-amplifier]]
+name         = "UHF"
+pa-power     = {chip = 4, line = 3}
+rf-ptt       = {chip = 3, line = 2}
+tr-relay     = {chip = 3, line = 7}
+lna          = {chip = 2, line = 6}
+polarization = {chip = 2, line = 7}
+
+[[tx-amplifier]]
+name     = "L-BAND"
+pa-power = {chip = 4, line = 4}
+rf-ptt   = {chip = 3, line = 3}
+
+[[guarded-relay]]
+name  = "VU-TX-RELAY"
+power = {chip = 3, line = 5}
+
+[[accessory]]
+name  = "SATNOGS-HOST"
+power = {chip = 4, line = 0, default="on"}
+
+[[accessory]]
+name  = "RADIO-HOST"
+power = {chip = 4, line = 7, default="on"}
+
+[[accessory]]
+name  = "ROTATOR"
+power = {chip = 4, line = 5, default="on"}
+
+[[accessory]]
+name  = "SDR-B200"
+power = {chip = 4, line = 1}

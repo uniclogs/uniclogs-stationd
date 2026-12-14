@@ -6,6 +6,7 @@ Examples include relays, the radio host, SDR, and the rotator contorller.
 import gpiod
 
 from . import stationd as sd
+from .util import AccessoryModel
 
 
 class Accessory:
@@ -16,14 +17,12 @@ class Accessory:
     and support status reporting via network commands (UDP).
     """
 
-    def __init__(self, config_section: str) -> None:
+    def __init__(self, config: AccessoryModel) -> None:
         """Initialize a new Accessory instance.
 
         Sets up the base attributes for an accessory.
         """
-        gpio_chip, gpio_pin = sd.config[config_section]['power_pin'].split(' ')
-        self._power = sd.LineOut(f"/dev/gpiochip{gpio_chip}", int(gpio_pin))
-        self._power.value = gpiod.line.Value.ACTIVE
+        self._power = sd.LineOut(config.power)
 
     def device_status(self, command: list[str]) -> str:
         """Get the power status of an accessory device."""
@@ -50,19 +49,19 @@ class Accessory:
         self._power.value = gpiod.line.Value.INACTIVE
 
 
-class VUTxRelay(Accessory):
+class Relay(Accessory):
     """VHF/UHF transmit relay control.
 
     Controls the VU TX relay which switches between VHF and UHF transmission
     paths.
     """
 
-    def __init__(self, active_ptt: 'sd.ActivePTT') -> None:
+    def __init__(self, config: AccessoryModel, active_ptt: 'sd.ActivePTT') -> None:
         """Initialize the VHF/UHF TX Relay accessory.
 
         Sets up the VU TX relay with its configured GPIO power pin.
         """
-        super().__init__('VU-TX-RELAY')
+        super().__init__(config)
         self.active_ptt = active_ptt
 
     def _ptt_check(self) -> None:

@@ -18,7 +18,9 @@ A power management Daemon for Uniclogs. Accepts network commands via UDP.
     pip install stationd
     ```
 
-2.  Modify the stationd.ini file at the root of the project to suite your needs.
+2.  Modify one of the toml configs under examples and place it in
+    `stationd.toml` at the project root (or use the `--config` flag to specify
+    a specific file)
 
 3.  Run the daemon:
 
@@ -32,6 +34,12 @@ A power management Daemon for Uniclogs. Accepts network commands via UDP.
 
 ```
 echo "vhf polarization status" | nc -u -w 1 127.0.0.1 5005
+```
+
+See also `examples/stationc.sh`
+
+```
+stationc.sh 'vhf polarization status'
 ```
 
 ### Example StationD Commands
