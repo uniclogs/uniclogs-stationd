@@ -29,9 +29,6 @@ dev = [
 [project.scripts]
 stationd = "stationd.stationd:main"
 
-[tool.mypy]
-ignore_missing_imports = true
-
 [tool.pytest.ini_options]
 addopts = [
     "--cov=.",

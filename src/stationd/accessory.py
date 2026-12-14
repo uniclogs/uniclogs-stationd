@@ -5,8 +5,14 @@ Examples include relays, the radio host, SDR, and the rotator contorller.
 
 import gpiod
 
-from . import stationd as sd
-from .util import AccessoryModel
+from .util import (
+    AccessoryModel,
+    ActivePTT,
+    InvalidCommandError,
+    LineOut,
+    NoChangeError,
+    PTTConflictError,
+)
 
 
 class Accessory:
@@ -22,7 +28,7 @@ class Accessory:
 
         Sets up the base attributes for an accessory.
         """
-        self._power = sd.LineOut(config.power)
+        self._power = LineOut(config.power)
 
     def device_status(self, command: list[str]) -> str:
         """Get the power status of an accessory device."""
@@ -31,7 +37,7 @@ class Accessory:
     def component_status(self, command: list[str]) -> str:
         """Get the power status of an accessory device component."""
         if command[1] != 'power':
-            raise sd.InvalidCommandError
+            raise InvalidCommandError
 
         state = 'ON' if self._power.value == gpiod.line.Value.ACTIVE else 'OFF'
         return f'{command[0]} {command[1]} {state}\n'
@@ -39,13 +45,13 @@ class Accessory:
     def power_on(self) -> None:
         """Turn on the accessory."""
         if self._power.value == gpiod.line.Value.ACTIVE:
-            raise sd.NoChangeError
+            raise NoChangeError
         self._power.value = gpiod.line.Value.ACTIVE
 
     def power_off(self) -> None:
         """Turn off the accessory."""
         if self._power.value == gpiod.line.Value.INACTIVE:
-            raise sd.NoChangeError
+            raise NoChangeError
         self._power.value = gpiod.line.Value.INACTIVE
 
 
@@ -56,7 +62,7 @@ class Relay(Accessory):
     paths.
     """
 
-    def __init__(self, config: AccessoryModel, active_ptt: 'sd.ActivePTT') -> None:
+    def __init__(self, config: AccessoryModel, active_ptt: ActivePTT) -> None:
         """Initialize the VHF/UHF TX Relay accessory.
 
         Sets up the VU TX relay with its configured GPIO power pin.
@@ -67,7 +73,7 @@ class Relay(Accessory):
     def _ptt_check(self) -> None:
         # VU TX Relay change cannot happen while any PTT is active
         if self.active_ptt.count > 0:
-            raise sd.PTTConflictError
+            raise PTTConflictError
 
     def power_on(self) -> None:
         self._ptt_check()

@@ -9,8 +9,15 @@ import time
 
 import gpiod
 
-from . import stationd as sd
-from .util import RxTxAmplifierModel, TxAmplifierModel
+from .util import (
+    ActivePTT,
+    InvalidCommandError,
+    LineOut,
+    NoChangeError,
+    PTTConflictError,
+    RxTxAmplifierModel,
+    TxAmplifierModel,
+)
 
 MOLLY_TIME = 20  # In seconds
 SLEEP_TIMER = 0.1
@@ -40,13 +47,13 @@ class TxAmplifier:
     That have a RF PTT (Push-To-Talk) switch and a power amplifier (PA).
     """
 
-    def __init__(self, config: TxAmplifierModel, active_ptt: 'sd.ActivePTT') -> None:
+    def __init__(self, config: TxAmplifierModel, active_ptt: ActivePTT) -> None:
         """Initialize a new Amplifier instance."""
         self.active_ptt = active_ptt
 
         # Set up GPIO pins from config
-        self.rf_ptt = sd.LineOut(config.rf_ptt)
-        self.pa_power = sd.LineOut(config.pa_power)
+        self.rf_ptt = LineOut(config.rf_ptt)
+        self.pa_power = LineOut(config.pa_power)
 
         self.molly_guard_time = time.time() - MOLLY_TIME
 
@@ -64,7 +71,7 @@ class TxAmplifier:
         if component_name == 'pa_power':
             state = 'ON' if self.pa_power.value == gpiod.line.Value.ACTIVE else 'OFF'
             return f'{command[0]} {command[1]} {state}\n'
-        raise sd.InvalidCommandError
+        raise InvalidCommandError
 
     def check_molly_guard(self) -> None:
         if time.time() - self.molly_guard_time > MOLLY_TIME:
@@ -73,9 +80,9 @@ class TxAmplifier:
 
     def rf_ptt_on(self) -> None:
         if self.rf_ptt.value == gpiod.line.Value.ACTIVE:
-            raise sd.NoChangeError
+            raise NoChangeError
         if self.pa_power.value == gpiod.line.Value.INACTIVE:
-            raise sd.PTTConflictError
+            raise PTTConflictError
 
         # brief cooldown
         time.sleep(SLEEP_TIMER)
@@ -85,7 +92,7 @@ class TxAmplifier:
 
     def rf_ptt_off(self) -> None:
         if self.rf_ptt.value == gpiod.line.Value.INACTIVE:
-            raise sd.NoChangeError
+            raise NoChangeError
 
         self.rf_ptt.value = gpiod.line.Value.INACTIVE
 
@@ -93,16 +100,16 @@ class TxAmplifier:
 
     def pa_power_on(self) -> None:
         if self.pa_power.value == gpiod.line.Value.ACTIVE:
-            raise sd.NoChangeError
+            raise NoChangeError
         self.check_molly_guard()
 
         self.pa_power.value = gpiod.line.Value.ACTIVE
 
     def pa_power_off(self) -> None:
         if self.pa_power.value == gpiod.line.Value.INACTIVE:
-            raise sd.NoChangeError
+            raise NoChangeError
         if self.rf_ptt.value == gpiod.line.Value.ACTIVE:
-            raise sd.PTTConflictError
+            raise PTTConflictError
 
         self.pa_power.value = gpiod.line.Value.INACTIVE
 
@@ -116,14 +123,14 @@ class RxTxAmplifier(TxAmplifier):
     polarization switching.
     """
 
-    def __init__(self, config: RxTxAmplifierModel, active_ptt: 'sd.ActivePTT') -> None:
+    def __init__(self, config: RxTxAmplifierModel, active_ptt: ActivePTT) -> None:
         """Initialize a new Amplifier instance."""
         super().__init__(config, active_ptt)
 
         # Set up additional GPIO pins from config
-        self.tr_relay = sd.LineOut(config.tr_relay)
-        self.lna = sd.LineOut(config.lna)
-        self.polarization = sd.LineOut(config.polarization)
+        self.tr_relay = LineOut(config.tr_relay)
+        self.lna = LineOut(config.lna)
+        self.polarization = LineOut(config.polarization)
 
     def device_status(self, command: list[str]) -> str:
         p_state = "LEFT" if self.polarization.value == LEFT else "RIGHT"
@@ -185,31 +192,31 @@ class RxTxAmplifier(TxAmplifier):
 
     def lna_on(self) -> None:
         if self.lna.value == gpiod.line.Value.ACTIVE:
-            raise sd.NoChangeError
+            raise NoChangeError
         #  Fail if PTT is on
         if self.rf_ptt.value == gpiod.line.Value.ACTIVE:
-            raise sd.PTTConflictError
+            raise PTTConflictError
         self.lna.value = gpiod.line.Value.ACTIVE
 
     def lna_off(self) -> None:
         if self.lna.value == gpiod.line.Value.INACTIVE:
-            raise sd.NoChangeError
+            raise NoChangeError
         self.lna.value = gpiod.line.Value.INACTIVE
 
     def polarization_left(self) -> None:
         if self.polarization.value == LEFT:
-            raise sd.NoChangeError
+            raise NoChangeError
         if self.rf_ptt.value == gpiod.line.Value.ACTIVE:
-            raise sd.PTTConflictError
+            raise PTTConflictError
         # brief cooldown
         time.sleep(SLEEP_TIMER)
         self.polarization.value = LEFT
 
     def polarization_right(self) -> None:
         if self.polarization.value == RIGHT:
-            raise sd.NoChangeError
+            raise NoChangeError
         if self.rf_ptt.value == gpiod.line.Value.ACTIVE:
-            raise sd.PTTConflictError
+            raise PTTConflictError
         # brief cooldown
         time.sleep(SLEEP_TIMER)
         self.polarization.value = RIGHT

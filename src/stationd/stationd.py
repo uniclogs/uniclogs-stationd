@@ -13,11 +13,16 @@ from pathlib import Path
 from socket import AF_INET, SOCK_DGRAM, socket
 from threading import Lock, Thread
 
-import gpiod
-
-from . import accessory as acc
-from . import amplifier as amp
-from .util import Config, GPIOModel
+from .accessory import Accessory, Relay
+from .amplifier import MollyGuardError, RxTxAmplifier, TxAmplifier
+from .util import (
+    ActivePTT,
+    Config,
+    InvalidCommandError,
+    MaxPTTError,
+    NoChangeError,
+    PTTConflictError,
+)
 
 # Module logger
 logger = logging.getLogger(__name__)
@@ -60,70 +65,6 @@ def main() -> None:
     StationD(config).command_listener((config.addr, config.port))
 
 
-class MaxPTTError(Exception):
-    """Exception raised when maximum PTT connections are exceeded.
-
-    Prevents exceeding the configured maximum number of simultaneous PTT
-    connections.
-    """
-
-
-class ActivePTT:
-    """Thread safe counter for tracking simultaneous PTT activations.
-
-    At most PTT_MAX_COUNT PTT lines can be active at one time and this information needs to be
-    shared across all accessories and amplifiers.
-    """
-
-    PTT_MAX_COUNT = 1
-
-    def __init__(self) -> None:
-        """Create a PTT counter initialized to 0."""
-        self.count = 0
-        self._lock = Lock()
-
-    def inc(self) -> None:
-        with self._lock:
-            if self.count >= self.PTT_MAX_COUNT:
-                raise MaxPTTError
-            self.count += 1
-
-    def dec(self) -> None:
-        with self._lock:
-            self.count = max(self.count - 1, 0)
-
-
-class LineOut:
-    """GPIO output line controller using gpiod.
-
-    A simple interface for controlling GPIO output lines using the libgpiod library. It wraps
-    the gpiod functionality to provide easy setting and getting of GPIO line values.
-    """
-
-    def __init__(self, config: GPIOModel) -> None:
-        """Initialize a GPIO output line."""
-        self._line = gpiod.request_lines(
-            f"/dev/gpiochip{config.chip}",
-            consumer="stationd",
-            config={
-                config.line: gpiod.LineSettings(
-                    direction=gpiod.line.Direction.OUTPUT,
-                    output_value=gpiod.line.Value.ACTIVE
-                    if config.default == "on"
-                    else gpiod.line.Value.INACTIVE,
-                )
-            },
-        )
-
-    @property
-    def value(self) -> gpiod.line.Value:
-        return self._line.get_value(self._line.offsets[0])
-
-    @value.setter
-    def value(self, value: gpiod.line.Value) -> None:
-        self._line.set_value(self._line.offsets[0], value)
-
-
 def norm(name: str) -> str:
     """Normalize a device name or command."""
     return name.lower().replace('-', '_')
@@ -142,11 +83,11 @@ class StationD:
         Sets hardware device instances.
         """
         ptt = ActivePTT()
-        self.devices: dict[str, acc.Accessory | amp.TxAmplifier] = {
-            **{norm(c.name): amp.RxTxAmplifier(c, ptt) for c in config.rxtx_amplifier},
-            **{norm(c.name): amp.TxAmplifier(c, ptt) for c in config.tx_amplifier},
-            **{norm(c.name): acc.Accessory(c) for c in config.accessory},
-            **{norm(c.name): acc.Relay(c, ptt) for c in config.guarded_relay},
+        self.devices: dict[str, Accessory | TxAmplifier] = {
+            **{norm(c.name): RxTxAmplifier(c, ptt) for c in config.rxtx_amplifier},
+            **{norm(c.name): TxAmplifier(c, ptt) for c in config.tx_amplifier},
+            **{norm(c.name): Accessory(c) for c in config.accessory},
+            **{norm(c.name): Relay(c, ptt) for c in config.guarded_relay},
         }
         self.pi_cpu = config.temp_sensor
 
@@ -164,7 +105,7 @@ class StationD:
                     message = 'FAIL: Invalid Command\n'
             except PTTConflictError:
                 message = f'FAIL: {" ".join(command)} PTT Conflict\n'
-            except amp.MollyGuardError as e:
+            except MollyGuardError as e:
                 message = f'Re-enter the command within the next {e.seconds} seconds to proceed\n'
             except MaxPTTError:
                 message = f'Fail: {" ".join(command)} Max PTT\n'
@@ -184,20 +125,18 @@ class StationD:
             while True:
                 try:
                     data, client_address = sock.recvfrom(1024)
-                    command_data = norm(data.decode().strip('\n').strip('\r')).split()
-                    Thread(
-                        target=self.command_handler,
-                        args=(command_data, lock, sock, client_address),
-                        daemon=True,
-                    ).start()
                 except OSError:
                     logger.exception('Socket error: %s')
+                    continue
+                command_data = norm(data.decode().strip('\n').strip('\r')).split()
+                Thread(
+                    target=self.command_handler,
+                    args=(command_data, lock, sock, client_address),
+                    daemon=True,
+                ).start()
 
 
-# Globals ----------------------------------------------------------------------
-
-
-def command_parser(device: 'acc.Accessory | amp.TxAmplifier', command: list[str]) -> str:
+def command_parser(device: Accessory | TxAmplifier, command: list[str]) -> str:
     """Parse and execute commands for hardware devices."""
     if len(command) == 3:
         # Component Status command
@@ -222,25 +161,3 @@ def read_temp(path: Path) -> str:
     with path.open('rb', buffering=0) as o:
         temp = float(o.read()) / 1000
     return f'temp: {temp!s}\n'
-
-
-# Exceptions -------------------------------------------------------------------
-
-
-class PTTConflictError(Exception):
-    """Exception raised when PTT operation conflicts with current state.
-
-    The requested PTT operation cannot be performed due to conflicting hardware
-    states.
-    """
-
-
-class InvalidCommandError(Exception):
-    """Exception raised for unrecognized or malformed commands."""
-
-
-class NoChangeError(Exception):
-    """Exception raised when a component is commanded to its current state.
-
-    Not really an error but it does make control flow easier
-    """

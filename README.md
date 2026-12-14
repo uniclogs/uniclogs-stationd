@@ -4,19 +4,19 @@ A power management Daemon for Uniclogs. Accepts network commands via UDP.
 
 ## Installation
 
-### For Development (Container)
+### For Development (Local dev machine)
 
-    ```sh
-    pip install -e . --group dev
-    ```
+```sh
+pip install -e . --group dev
+```
 
 ### For Raspberry Pi (Hardware)
 
 1.  Install Python dependencies:
 
-    ```sh
-    pip install stationd
-    ```
+```sh
+pip install stationd
+```
 
 2.  Modify one of the toml configs under examples and place it in
     `stationd.toml` at the project root (or use the `--config` flag to specify
@@ -24,9 +24,9 @@ A power management Daemon for Uniclogs. Accepts network commands via UDP.
 
 3.  Run the daemon:
 
-    ```sh
-    stationd
-    ```
+```sh
+stationd
+```
 
 ## Usage
 
